@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Gestione Spese — Bozza</title>
+  <style>
+    :root{--bg:#f5f7fb;--card:#ffffff;--accent:#0b5cff;--muted:#65748b}
+    *{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    body{margin:0;background:var(--bg);color:#0b1220;padding:24px}
+    .container{max-width:980px;margin:0 auto}
+    header{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(11,17,32,0.06)}
+    .grid{display:grid;gap:12px}
+    .row-2{grid-template-columns:1fr 360px}
+    form .row{display:flex;gap:8px}
+    label{font-size:12px;color:var(--muted)}
+    input,select,textarea{width:100%;padding:8px;border-radius:8px;border:1px solid #e6eef9;background:#fff}
+    button{background:var(--accent);color:white;padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
+    .muted{color:var(--muted);font-size:13px}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{padding:8px;text-align:left;border-bottom:1px solid #eef3fb;font-size:14px}
+    .total{font-weight:700}
+    .filters{display:flex;gap:8px;align-items:end}
+    .summary{display:flex;gap:12px;flex-wrap:wrap}
+    .summary .tile{flex:1;min-width:140px;padding:12px;border-radius:10px;background:linear-gradient(180deg,#fff,#fbfdff);box-shadow:0 4px 10px rgba(11,17,32,0.04)}
+    @media (max-width:880px){.row-2{grid-template-columns:1fr}.filters{flex-direction:column;align-items:stretch}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Gestione Spese — Bozza</h1>
+        <div class="muted">Prototype: funziona offline nel browser (localStorage)</div>
+      </div>
+      <div>
+        <button id="exportCsv">Esporta CSV</button>
+      </div>
+    </header>
+
+    <main class="grid row-2">
+      <section class="card">
+        <h3>Aggiungi spesa</h3>
+        <form id="expenseForm">
+          <div class="row">
+            <div style="flex:1">
+              <label>Descrizione</label>
+              <input type="text" id="desc" placeholder="Esempio: pranzo" required />
+            </div>
+            <div style="width:140px">
+              <label>Data</label>
+              <input type="date" id="date" required />
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:8px">
+            <div style="width:160px">
+              <label>Importo (€)</label>
+              <input type="number" id="amount" step="0.01" placeholder="0.00" required />
+            </div>
+            <div style="flex:1">
+              <label>Categoria</label>
+              <select id="category">
+                <option value="Generale">Generale</option>
+                <option value="Cibo">Cibo</option>
+                <option value="Trasporti">Trasporti</option>
+                <option value="Abbonamenti">Abbonamenti</option>
+                <option value="Lavoro">Lavoro</option>
+                <option value="Altro">Altro</option>
+              </select>
+            </div>
+            <div style="width:120px">
+              <button type="submit" style="width:100%">Aggiungi</button>
+            </div>
+          </div>
+        </form>
+
+        <section style="margin-top:12px">
+          <h4>Filtri</h4>
+          <div class="filters">
+            <div>
+              <label>Da</label>
+              <input type="date" id="filterFrom" />
+            </div>
+            <div>
+              <label>A</label>
+              <input type="date" id="filterTo" />
+            </div>
+            <div style="flex:1">
+              <label>Categoria</label>
+              <select id="filterCategory">
+                <option value="">Tutte</option>
+              </select>
+            </div>
+            <div>
+              <label>&nbsp;</label>
+              <button id="applyFilters">Applica</button>
+            </div>
+            <div>
+              <label>&nbsp;</label>
+              <button id="clearFilters" type="button">Azzera</button>
+            </div>
+          </div>
+        </section>
+
+        <section style="margin-top:12px">
+          <h4>Lista spese</h4>
+          <div id="empty" class="muted">Nessuna spesa ancora</div>
+          <div style="overflow:auto;max-height:320px">
+            <table id="expensesTable" style="display:none">
+              <thead>
+                <tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th>€</th><th></th></tr>
+              </thead>
+              <tbody id="expensesTbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <aside class="card">
+        <h3>Riepilogo</h3>
+        <div class="summary" id="summaryTiles">
+          <div class="tile">
+            <div class="muted">Totale</div>
+            <div class="total" id="totalAmount">€ 0.00</div>
+          </div>
+          <div class="tile">
+            <div class="muted">Spese mese corrente</div>
+            <div class="total" id="monthAmount">€ 0.00</div>
+          </div>
+          <div class="tile">
+            <div class="muted">Numero voci</div>
+            <div class="total" id="countItems">0</div>
+          </div>
+        </div>
+
+        <section style="margin-top:12px">
+          <h4>Breakdown per categoria</h4>
+          <div id="catList" class="muted">Nessuna categoria</div>
+        </section>
+
+        <section style="margin-top:12px">
+          <h4>Azioni</h4>
+          <div style="display:flex;gap:8px;flex-direction:column">
+            <button id="importSample" type="button">Carica esempio</button>
+            <button id="clearAll" type="button">Elimina tutte le spese</button>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <footer style="margin-top:18px;text-align:center;color:var(--muted)">Questa è una bozza. Per condivisione multi-utente serve un backend.</footer>
+  </div>
+
+<script>
+(function(){
+  const KEY = 'expenses_v1';
+  const form = document.getElementById('expenseForm');
+  const tbody = document.getElementById('expensesTbody');
+  const table = document.getElementById('expensesTable');
+  const empty = document.getElementById('empty');
+  const totalAmount = document.getElementById('totalAmount');
+  const monthAmount = document.getElementById('monthAmount');
+  const countItems = document.getElementById('countItems');
+  const catList = document.getElementById('catList');
+  const filterCategory = document.getElementById('filterCategory');
+
+  function read(){
+    try{const raw = localStorage.getItem(KEY); return raw? JSON.parse(raw):[] }catch(e){return []}
+  }
+  function write(data){ localStorage.setItem(KEY, JSON.stringify(data)); }
+
+  function formatMoney(v){ return '€ '+Number(v).toFixed(2); }
+  function formatDate(d){ const dt = new Date(d); return dt.toISOString().slice(0,10); }
+
+  function populateCategoryOptions(items){
+    const cats = Array.from(new Set(items.map(i=>i.category)));
+    filterCategory.innerHTML = '<option value="">Tutte</option>' + cats.map(c=>`<option value="${c}">${c}</option>`).join('');
+  }
+
+  function render(filtered){
+    const items = filtered || read();
+    tbody.innerHTML = '';
+    if(items.length===0){ table.style.display='none'; empty.style.display='block'; }
+    else{
+      table.style.display='table'; empty.style.display='none';
+      items.forEach((it,idx)=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${formatDate(it.date)}</td><td>${escapeHtml(it.desc)}</td><td>${escapeHtml(it.category)}</td><td>${Number(it.amount).toFixed(2)}</td><td><button data-idx="${idx}" class="del">Elimina</button></td>`;
+        tbody.appendChild(tr);
+      });
+    }
+    updateSummary(items);
+  }
+
+  function updateSummary(items){
+    const all = items || read();
+    const total = all.reduce((s,i)=>s+Number(i.amount),0);
+    totalAmount.textContent = formatMoney(total);
+    countItems.textContent = all.length;
+    const now = new Date();
+    const month = all.filter(i=>{ const d=new Date(i.date); return d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth();});
+    const monthTotal = month.reduce((s,i)=>s+Number(i.amount),0);
+    monthAmount.textContent = formatMoney(monthTotal);
+    const byCat = {};
+    all.forEach(i=>{ byCat[i.category] = (byCat[i.category]||0) + Number(i.amount); });
+    catList.innerHTML = Object.keys(byCat).length? Object.entries(byCat).map(([c,a])=>`<div>${escapeHtml(c)}: <strong>${formatMoney(a)}</strong></div>`).join('') : 'Nessuna categoria';
+    populateCategoryOptions(all);
+  }
+
+  function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(m){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]; }); }
+
+  form.addEventListener('submit', e=>{
+    e.preventDefault();
+    const desc = document.getElementById('desc').value.trim();
+    const date = document.getElementById('date').value;
+    const amount = parseFloat(document.getElementById('amount').value) || 0;
+    const category = document.getElementById('category').value;
+    if(!desc || !date || !amount){ alert('Compila descrizione, data e importo.'); return; }
+    const items = read();
+    items.unshift({desc,date,amount,category});
+    write(items);
+    form.reset();
+    render();
+  });
+
+  tbody.addEventListener('click', e=>{
+    if(e.target.matches('.del')){
+      const i = Number(e.target.dataset.idx);
+      const items = read();
+      items.splice(i,1);
+      write(items);
+      render();
+    }
+  });
+
+  document.getElementById('applyFilters').addEventListener('click', ()=>{
+    const from = document.getElementById('filterFrom').value;
+    const to = document.getElementById('filterTo').value;
+    const cat = document.getElementById('filterCategory').value;
+    const items = read().filter(it=>{
+      if(cat && it.category!==cat) return false;
+      if(from && new Date(it.date) < new Date(from)) return false;
+      if(to && new Date(it.date) > new Date(to)) return false;
+      return true;
+    });
+    render(items);
+  });
+
+  document.getElementById('clearFilters').addEventListener('click', ()=>{
+    document.getElementById('filterFrom').value='';document.getElementById('filterTo').value='';document.getElementById('filterCategory').value='';
+    render();
+  });
+
+  document.getElementById('clearAll').addEventListener('click', ()=>{
+    if(confirm('Eliminare tutte le spese salvate in questo browser?')){ localStorage.removeItem(KEY); render(); }
+  });
+
+  document.getElementById('importSample').addEventListener('click', ()=>{
+    const sample = [
+      {desc:'Caffè',date:todayOffset(-2),amount:1.5,category:'Cibo'},
+      {desc:'Abbonamento streaming',date:todayOffset(-10),amount:9.99,category:'Abbonamenti'},
+      {desc:'Benzina',date:todayOffset(-3),amount:45,category:'Trasporti'},
+    ];
+    write(sample);
+    render();
+  });
+
+  document.getElementById('exportCsv').addEventListener('click', ()=>{
+    const items = read();
+    if(items.length===0){ alert('Nessuna spesa da esportare'); return; }
+    const header = ['date','desc','category','amount'];
+    const rows = items.map(i=>[i.date, `"${i.desc.replace(/"/g,'""')}"`, i.category, Number(i.amount).toFixed(2)].join(','));
+    const csv = header.join(',') + '\n' + rows.join('\n');
+    const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'spese.csv'; a.click(); URL.revokeObjectURL(url);
+  });
+
+  // small helpers
+  function todayOffset(n){ const d=new Date(); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
+
+  // initial render
+  render();
+})();
+</script>
+</body>
+</html>
